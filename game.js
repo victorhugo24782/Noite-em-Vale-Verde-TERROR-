@@ -42,7 +42,7 @@ houseFloor.rotation.x = -Math.PI / 2;
 houseFloor.position.y = 0.02;
 scene.add(houseFloor);
 
-// Faixa de varanda / caminho de pedra ao redor da casa
+// Faixa de varanda / caminho ao redor da casa
 const yardPath = new THREE.Mesh(
   new THREE.RingGeometry(10.2, 16.5, 4),
   new THREE.MeshStandardMaterial({ color: 0x2b2927, roughness: 0.9 })
@@ -72,19 +72,19 @@ function addBoxCollider(x, y, z, w, h, d, mat = wallMat) {
 const H = 3.8;
 const T = 0.5;
 
-// Parede Norte da casa (com abertura lateral para os fundos)
+// Parede Norte da casa (abertura para os fundos)
 addBoxCollider(-5.5, H / 2, -10, 9, H, T);
 addBoxCollider(6.5, H / 2, -10, 7, H, T);
 
-// Parede Sul da casa (com abertura para a varanda frontal)
+// Parede Sul da casa (abertura para a varanda frontal)
 addBoxCollider(-6.5, H / 2, 10, 7, H, T);
 addBoxCollider(6.5, H / 2, 10, 7, H, T);
 
-// Parede Oeste da casa (com abertura para o quintal esquerdo)
+// Parede Oeste da casa (abertura para o quintal esquerdo)
 addBoxCollider(-10, H / 2, -5.5, T, H, 9);
 addBoxCollider(-10, H / 2, 6.5, T, H, 7);
 
-// Parede Leste da casa (com abertura para o quintal direito)
+// Parede Leste da casa (abertura para o quintal direito)
 addBoxCollider(10, H / 2, -6.5, T, H, 7);
 addBoxCollider(10, H / 2, 5.5, T, H, 9);
 
@@ -122,14 +122,14 @@ createLandmarkPost(-16, 0, 0x88aaff, 1.4);
 createLandmarkPost(16, 0, 0xffaa55, 1.4);
 createLandmarkPost(0, -18, 0x88aaff, 1.4);
 
-// Muros baixos / cercas delimitadoras da zona externa
+// Cerca externa do mapa
 const B = 42;
 addBoxCollider(0, 1.2, -B, B * 2, 2.4, 0.6, fenceMat);
 addBoxCollider(0, 1.2, B, B * 2, 2.4, 0.6, fenceMat);
 addBoxCollider(-B, 1.2, 0, 0.6, 2.4, B * 2, fenceMat);
 addBoxCollider(B, 1.2, 0, 0.6, 2.4, B * 2, fenceMat);
 
-// Muros de cobertura no quintal (ajudam a quebrar linha de visão)
+// Muros de cobertura no quintal
 addBoxCollider(-18, 1.1, 14, 7, 2.2, 0.6, fenceMat);
 addBoxCollider(18, 1.1, -14, 7, 2.2, 0.6, fenceMat);
 
@@ -167,9 +167,9 @@ treeCoords.forEach(([x, z, s]) => createTree(x, z, s));
 // --- CHAVES E PORTÃO DE FUGA NA BORDA ---
 const keys = [];
 const keySpots = [
-  [-6.5, 1.1, -6.5], // Sala interna
-  [6.5, 1.1, 6.5],   // Corredor / sala leste
-  [-24, 1.1, 22]     // Quintal / bosque distante
+  [-6.5, 1.1, -6.5],
+  [6.5, 1.1, 6.5],
+  [-24, 1.1, 22]
 ];
 
 keySpots.forEach(([x, y, z]) => {
@@ -189,23 +189,104 @@ const exitGate = new THREE.Mesh(
 exitGate.position.set(0, 1.5, -41.4);
 scene.add(exitGate);
 
-// --- PERSEGUIDOR PESADO TIPO JASON ---
-// Passo constante e implacável: não corre em disparada maluca, mas avança firme e pressiona
-const stalkerGroup = new THREE.Group();
-const stalkerBody = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.46, 0.52, 2.3, 12),
-  new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.7 })
-);
-stalkerBody.position.y = 1.15;
-stalkerGroup.add(stalkerBody);
+// --- TEXTURA PROCEDURAL DA MÁSCARA ---
+function createMaskTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
 
-// Máscara pálida / silhueta facial simples para leitura rápida na penumbra
-const stalkerMask = new THREE.Mesh(
-  new THREE.BoxGeometry(0.42, 0.52, 0.24),
-  new THREE.MeshStandardMaterial({ color: 0xb8b4ac, roughness: 0.6 })
-);
-stalkerMask.position.set(0, 1.95, 0.2);
-stalkerGroup.add(stalkerMask);
+  ctx.fillStyle = '#c8c2b6';
+  ctx.fillRect(0, 0, 256, 256);
+
+  const grad = ctx.createRadialGradient(128, 128, 50, 128, 128, 140);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(35,28,22,0.55)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.fillStyle = '#7a1919';
+  ctx.beginPath();
+  ctx.moveTo(128, 36);
+  ctx.lineTo(108, 68);
+  ctx.lineTo(148, 68);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillRect(58, 132, 32, 12);
+  ctx.fillRect(166, 132, 32, 12);
+
+  ctx.fillStyle = '#09090b';
+  ctx.beginPath();
+  ctx.ellipse(92, 106, 20, 14, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(164, 106, 20, 14, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1b1a18';
+  const holes = [
+    [116, 82], [140, 82],
+    [104, 158], [128, 158], [152, 158],
+    [98, 178], [120, 178], [136, 178], [158, 178],
+    [112, 198], [144, 198]
+  ];
+  holes.forEach(([hx, hy]) => {
+    ctx.beginPath();
+    ctx.arc(hx, hy, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+// --- PERSEGUIDOR PESADO (VISUAL DETALHADO) ---
+const stalkerGroup = new THREE.Group();
+
+const coatMat = new THREE.MeshStandardMaterial({ color: 0x161a18, roughness: 0.9 });
+const shirtMat = new THREE.MeshStandardMaterial({ color: 0x242624, roughness: 0.85 });
+const pantsMat = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.9 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0x4a453f, roughness: 0.8 });
+const maskMat = new THREE.MeshStandardMaterial({
+  map: createMaskTexture(),
+  roughness: 0.45,
+  metalness: 0.05
+});
+
+const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.34), pantsMat);
+leftLeg.position.set(-0.22, 0.52, 0);
+stalkerGroup.add(leftLeg);
+
+const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.34), pantsMat);
+rightLeg.position.set(0.22, 0.52, 0);
+stalkerGroup.add(rightLeg);
+
+const torso = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.1, 0.48), coatMat);
+torso.position.set(0, 1.55, 0);
+stalkerGroup.add(torso);
+
+const innerShirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.02, 0.5), shirtMat);
+innerShirt.position.set(0, 1.54, 0.01);
+stalkerGroup.add(innerShirt);
+
+const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.98, 0.3), coatMat);
+leftArm.position.set(-0.62, 1.52, 0);
+stalkerGroup.add(leftArm);
+
+const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.98, 0.3), coatMat);
+rightArm.position.set(0.62, 1.52, 0);
+stalkerGroup.add(rightArm);
+
+const headGroup = new THREE.Group();
+headGroup.position.set(0, 2.34, 0);
+
+const skull = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.46), skinMat);
+headGroup.add(skull);
+
+const maskPlate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.54, 0.08), maskMat);
+maskPlate.position.set(0, -0.01, 0.23);
+headGroup.add(maskPlate);
+
+headGroup.rotation.z = 0.08;
+stalkerGroup.add(headGroup);
 
 stalkerGroup.position.set(22, 0, -22);
 scene.add(stalkerGroup);
@@ -306,7 +387,6 @@ function animate() {
 
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const prevPos = camera.position.clone();
 
     let moving = false;
     if (moveKeys['KeyW']) { camera.position.addScaledVector(forward, speed * delta); moving = true; }
@@ -316,7 +396,6 @@ function animate() {
 
     resolveCollision(camera.position, 0.55);
 
-    // Regra 1: Correr na madeira faz muito barulho; correr fora faz barulho moderado
     if (moving && isRunning) {
       const gain = inHouse ? 55 : 28;
       noise = Math.min(100, noise + gain * delta);
@@ -327,7 +406,6 @@ function animate() {
 
     noiseLevelEl.textContent = `${noise > 60 ? 'ALTO!' : noise > 25 ? 'Médio' : 'Baixo'} · ${getZoneName(camera.position)}`;
 
-    // Regra 2: Bateria e escuro total
     if (flashlightOn) {
       battery = Math.max(0, battery - 1.1 * delta);
       if (battery === 0) {
@@ -340,13 +418,11 @@ function animate() {
     }
     batteryLevelEl.textContent = `${Math.ceil(battery)}%`;
 
-    // Lanterna acompanha o olhar
     const dir = new THREE.Vector3();
     camera.getWorldDirection(dir);
     flashlight.position.copy(camera.position);
     flashlight.target.position.copy(camera.position).add(dir);
 
-    // Coleta de chaves
     keys.forEach((key) => {
       if (!key.visible) return;
       key.rotation.y += 2.2 * delta;
@@ -358,8 +434,6 @@ function animate() {
       }
     });
 
-    // --- IA DO PERSEGUIDOR TIPO JASON ---
-    // Avança com passo pesado e constante; acelera levemente se houver ruído alto
     const distToPlayer = Math.hypot(
       camera.position.x - stalkerGroup.position.x,
       camera.position.z - stalkerGroup.position.z
@@ -380,10 +454,18 @@ function animate() {
 
       stalkerGroup.position.x += stepX;
       stalkerGroup.position.z += stepZ;
-      resolveCollision(stalkerGroup.position, 0.6);
+      resolveCollision(stalkerGroup.position, 0.65);
 
-      // Balanço pesado de passos
-      stalkerGroup.position.y = Math.abs(Math.sin(clock.elapsedTime * 5.2)) * 0.08;
+      const walkCycle = clock.elapsedTime * (stalkerSpeed * 2.4);
+      const swing = Math.sin(walkCycle) * 0.42;
+
+      leftLeg.rotation.x = swing;
+      rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing * 0.6;
+      rightArm.rotation.x = swing * 0.6;
+
+      stalkerGroup.position.y = Math.abs(Math.sin(walkCycle)) * 0.07;
+      stalkerGroup.rotation.z = Math.cos(walkCycle) * 0.035;
       stalkerGroup.rotation.y = Math.atan2(toTargetX, toTargetZ);
     }
 
@@ -393,7 +475,6 @@ function animate() {
     }
     if (stalkerCooldown > 0) stalkerCooldown -= delta;
 
-    // Derrota
     if (distToPlayer < 1.25) {
       isPlaying = false;
       document.exitPointerLock();
@@ -401,16 +482,12 @@ function animate() {
       location.reload();
     }
 
-    // Vitória no portão norte
     if (collectedKeys === 3 && camera.position.distanceTo(exitGate.position) < 2.6) {
       isPlaying = false;
       document.exitPointerLock();
       alert('Você atravessou o portão e escapou da propriedade!');
       location.reload();
     }
-
-    // Mantém referência de posição anterior caso queira evoluir colisão depois
-    void prevPos;
   }
 
   renderer.render(scene, camera);
