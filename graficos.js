@@ -1,405 +1,430 @@
 import * as THREE from 'three';
-import {
-  createWoodTexture,
-  createWallTexture,
-  createGroundTexture,
-  setupAtmosphere,
-  createStalker
-} from './graficos.js';
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 180);
-camera.position.set(0, 1.7, 5);
+export function createWoodTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
-document.body.appendChild(renderer.domElement);
+  ctx.fillStyle = '#2d1c12';
+  ctx.fillRect(0, 0, 512, 512);
 
-const { flashlight } = setupAtmosphere(scene, renderer, camera);
+  const plankCount = 8;
+  const plankWidth = 512 / plankCount;
 
-// --- ZONAS DO MAPA CONECTADO ---
-const groundTex = createGroundTexture();
-const groundMat = new THREE.MeshStandardMaterial({
-  map: groundTex,
-  bumpMap: groundTex,
-  bumpScale: 0.05,
-  roughness: 0.95
-});
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(92, 92), groundMat);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+  for (let i = 0; i < plankCount; i++) {
+    const x = i * plankWidth;
+    const shade = 28 + (i % 3) * 6;
+    ctx.fillStyle = `rgb(${shade + 18}, ${shade + 4}, ${shade - 4})`;
+    ctx.fillRect(x + 2, 0, plankWidth - 4, 512);
 
-const woodTex = createWoodTexture();
-const houseFloor = new THREE.Mesh(
-  new THREE.PlaneGeometry(20, 20),
-  new THREE.MeshStandardMaterial({
-    map: woodTex,
-    bumpMap: woodTex,
-    bumpScale: 0.03,
-    roughness: 0.65
-  })
-);
-houseFloor.rotation.x = -Math.PI / 2;
-houseFloor.position.y = 0.02;
-houseFloor.receiveShadow = true;
-scene.add(houseFloor);
-
-const yardPath = new THREE.Mesh(
-  new THREE.RingGeometry(10.2, 16.5, 4),
-  new THREE.MeshStandardMaterial({ color: 0x2b2927, roughness: 0.9 })
-);
-yardPath.rotation.x = -Math.PI / 2;
-yardPath.rotation.z = Math.PI / 4;
-yardPath.position.y = 0.015;
-yardPath.receiveShadow = true;
-scene.add(yardPath);
-
-// --- PAREDES E ABERTURAS ---
-const colliders = [];
-const wallTex = createWallTexture();
-const wallMat = new THREE.MeshStandardMaterial({
-  map: wallTex,
-  bumpMap: wallTex,
-  bumpScale: 0.04,
-  roughness: 0.85
-});
-
-function addBoxCollider(x, y, z, w, h, d, mat = wallMat) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-  colliders.push({
-    minX: x - w / 2,
-    maxX: x + w / 2,
-    minZ: z - d / 2,
-    maxZ: z + d / 2
-  });
-  return mesh;
-}
-
-const H = 3.8;
-const T = 0.5;
-
-addBoxCollider(-5.5, H / 2, -10, 9, H, T);
-addBoxCollider(6.5, H / 2, -10, 7, H, T);
-addBoxCollider(-6.5, H / 2, 10, 7, H, T);
-addBoxCollider(6.5, H / 2, 10, 7, H, T);
-addBoxCollider(-10, H / 2, -5.5, T, H, 9);
-addBoxCollider(-10, H / 2, 6.5, T, H, 7);
-addBoxCollider(10, H / 2, -6.5, T, H, 7);
-addBoxCollider(10, H / 2, 5.5, T, H, 9);
-
-addBoxCollider(-3, H / 2, -2, T, H, 8);
-addBoxCollider(3, H / 2, 2, T, H, 8);
-addBoxCollider(0, H / 2, -4, 6, H, T);
-
-// --- PONTOS DE REFERÊNCIA VISUAIS ---
-const fenceMat = new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 0.9 });
-const postMat = new THREE.MeshStandardMaterial({ color: 0x3a3532, roughness: 0.7 });
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x241811, roughness: 0.95 });
-const foliageMat = new THREE.MeshStandardMaterial({ color: 0x0f1d14, roughness: 0.9 });
-
-function createLandmarkPost(x, z, lightColor = 0xffb36b, intensity = 1.8) {
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 4.2, 8), postMat);
-  pole.position.set(x, 2.1, z);
-  pole.castShadow = true;
-  scene.add(pole);
-
-  const bulb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 8, 8),
-    new THREE.MeshBasicMaterial({ color: lightColor })
-  );
-  bulb.position.set(x, 4.25, z);
-  scene.add(bulb);
-
-  const weakLight = new THREE.PointLight(lightColor, intensity, 15, 1.6);
-  weakLight.position.set(x, 4.0, z);
-  scene.add(weakLight);
-}
-
-createLandmarkPost(0, 13.5, 0xffaa55, 2.2);
-createLandmarkPost(-16, 0, 0x88aaff, 1.5);
-createLandmarkPost(16, 0, 0xffaa55, 1.5);
-createLandmarkPost(0, -18, 0x88aaff, 1.5);
-
-const B = 42;
-addBoxCollider(0, 1.2, -B, B * 2, 2.4, 0.6, fenceMat);
-addBoxCollider(0, 1.2, B, B * 2, 2.4, 0.6, fenceMat);
-addBoxCollider(-B, 1.2, 0, 0.6, 2.4, B * 2, fenceMat);
-addBoxCollider(B, 1.2, 0, 0.6, 2.4, B * 2, fenceMat);
-
-addBoxCollider(-18, 1.1, 14, 7, 2.2, 0.6, fenceMat);
-addBoxCollider(18, 1.1, -14, 7, 2.2, 0.6, fenceMat);
-
-function createTree(x, z, scale = 1) {
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.25 * scale, 0.38 * scale, 3.6 * scale, 7),
-    trunkMat
-  );
-  trunk.position.set(x, 1.8 * scale, z);
-  trunk.castShadow = true;
-  scene.add(trunk);
-
-  const crown = new THREE.Mesh(
-    new THREE.ConeGeometry(2.0 * scale, 5.2 * scale, 7),
-    foliageMat
-  );
-  crown.position.set(x, 5.2 * scale, z);
-  crown.castShadow = true;
-  scene.add(crown);
-
-  colliders.push({
-    minX: x - 0.5 * scale,
-    maxX: x + 0.5 * scale,
-    minZ: z - 0.5 * scale,
-    maxZ: z + 0.5 * scale
-  });
-}
-
-const treeCoords = [
-  [-28, -28, 1.1], [-20, -33, 0.95], [-10, -35, 1.2], [12, -34, 1.0], [25, -29, 1.15],
-  [-34, -15, 1.05], [-35, 12, 1.2], [-31, 28, 1.0], [-14, 34, 1.1], [15, 33, 0.95],
-  [29, 27, 1.2], [35, 10, 1.05], [34, -14, 1.1], [22, 18, 0.9], [-22, -18, 0.95]
-];
-treeCoords.forEach(([x, z, s]) => createTree(x, z, s));
-
-// --- CHAVES E PORTÃO DE FUGA ---
-const keys = [];
-const keySpots = [
-  [-6.5, 1.1, -6.5],
-  [6.5, 1.1, 6.5],
-  [-24, 1.1, 22]
-];
-
-keySpots.forEach(([x, y, z]) => {
-  const key = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.3),
-    new THREE.MeshStandardMaterial({ color: 0xe0b84c, emissive: 0x3a2800 })
-  );
-  key.position.set(x, y, z);
-  scene.add(key);
-  keys.push(key);
-});
-
-const exitGate = new THREE.Mesh(
-  new THREE.BoxGeometry(3.2, 3.0, 0.5),
-  new THREE.MeshStandardMaterial({ color: 0x6b1d16, emissive: 0x220505 })
-);
-exitGate.position.set(0, 1.5, -41.4);
-scene.add(exitGate);
-
-const stalker = createStalker();
-scene.add(stalker.group);
-
-// --- ESTADO E CONTROLES ---
-let isPlaying = false;
-let collectedKeys = 0;
-let battery = 100;
-let flashlightOn = true;
-let noise = 0;
-let yaw = 0;
-let pitch = 0;
-let lastKnownTarget = new THREE.Vector3(0, 0, 0);
-let stalkerCooldown = 0;
-const moveKeys = {};
-
-const overlay = document.getElementById('overlay');
-const hud = document.getElementById('hud');
-const startBtn = document.getElementById('start-btn');
-const keysCountEl = document.getElementById('keys-count');
-const noiseLevelEl = document.getElementById('noise-level');
-const batteryLevelEl = document.getElementById('battery-level');
-const messageBox = document.getElementById('message-box');
-
-function showMessage(text) {
-  messageBox.textContent = text;
-}
-
-function isInsideHouse(pos) {
-  return Math.abs(pos.x) < 10 && Math.abs(pos.z) < 10;
-}
-
-function getZoneName(pos) {
-  if (isInsideHouse(pos)) return 'Casa: Salas e Corredores';
-  if (Math.abs(pos.x) < 26 && Math.abs(pos.z) < 26) return 'Varanda e Quintal';
-  return 'Bosque e Cerca';
-}
-
-function resolveCollision(pos, radius = 0.55) {
-  for (const box of colliders) {
-    const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
-    const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
-    const dx = pos.x - closestX;
-    const dz = pos.z - closestZ;
-    const distSq = dx * dx + dz * dz;
-
-    if (distSq < radius * radius) {
-      const dist = Math.sqrt(distSq) || 0.001;
-      const overlap = radius - dist;
-      pos.x += (dx / dist) * overlap;
-      pos.z += (dz / dist) * overlap;
+    ctx.strokeStyle = 'rgba(12, 7, 4, 0.35)';
+    ctx.lineWidth = 2;
+    for (let j = 0; j < 18; j++) {
+      const vx = x + Math.random() * plankWidth;
+      ctx.beginPath();
+      ctx.moveTo(vx, 0);
+      ctx.bezierCurveTo(vx + 6, 170, vx - 6, 340, vx, 512);
+      ctx.stroke();
     }
+
+    ctx.fillStyle = '#0e0805';
+    ctx.fillRect(x, 0, 3, 512);
   }
-  pos.x = Math.max(-B + 1, Math.min(B - 1, pos.x));
-  pos.z = Math.max(-B + 1, Math.min(B - 1, pos.z));
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
 }
 
-startBtn.addEventListener('click', () => {
-  overlay.classList.add('hidden');
-  hud.classList.remove('hidden');
-  isPlaying = true;
-  document.body.requestPointerLock();
-  showMessage('Explore a casa, a varanda, o quintal e o bosque. Ache as 3 chaves e vá ao portão norte.');
-});
+export function createWallTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
 
-document.addEventListener('mousemove', (e) => {
-  if (!isPlaying || document.pointerLockElement !== document.body) return;
-  yaw -= e.movementX * 0.0022;
-  pitch = Math.max(-1.2, Math.min(1.2, pitch - e.movementY * 0.0022));
-});
+  ctx.fillStyle = '#292320';
+  ctx.fillRect(0, 0, 512, 512);
 
-document.addEventListener('keydown', (e) => {
-  moveKeys[e.code] = true;
-  if (e.code === 'KeyF' && battery > 0) {
-    flashlightOn = !flashlightOn;
-    flashlight.visible = flashlightOn;
+  // Listras verticais sutis de papel de parede antigo
+  for (let x = 0; x < 512; x += 32) {
+    ctx.fillStyle = 'rgba(18, 14, 12, 0.22)';
+    ctx.fillRect(x, 0, 10, 512);
   }
-});
 
-document.addEventListener('keyup', (e) => {
-  moveKeys[e.code] = false;
-});
+  // Manchas de umidade e desgaste
+  for (let i = 0; i < 450; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = 4 + Math.random() * 24;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(15, 12, 10, 0.16)' : 'rgba(65, 58, 52, 0.08)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
-const clock = new THREE.Clock();
+  const grad = ctx.createLinearGradient(0, 360, 0, 512);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(8,6,5,0.7)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 360, 512, 152);
 
-function animate() {
-  requestAnimationFrame(animate);
-  const delta = Math.min(clock.getDelta(), 0.05);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 1);
+  return tex;
+}
 
-  if (isPlaying) {
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch;
+export function createGroundTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
 
-    const inHouse = isInsideHouse(camera.position);
-    const isRunning = moveKeys['ShiftLeft'] || moveKeys['ShiftRight'];
-    const speed = isRunning ? 6.4 : 3.2;
+  ctx.fillStyle = '#131b13';
+  ctx.fillRect(0, 0, 512, 512);
 
-    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  for (let i = 0; i < 2800; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    ctx.fillStyle = Math.random() > 0.35 ? 'rgba(26, 38, 22, 0.45)' : 'rgba(28, 22, 16, 0.45)';
+    ctx.fillRect(x, y, 3, 6);
+  }
 
-    let moving = false;
-    if (moveKeys['KeyW']) { camera.position.addScaledVector(forward, speed * delta); moving = true; }
-    if (moveKeys['KeyS']) { camera.position.addScaledVector(forward, -speed * delta); moving = true; }
-    if (moveKeys['KeyA']) { camera.position.addScaledVector(right, -speed * delta); moving = true; }
-    if (moveKeys['KeyD']) { camera.position.addScaledVector(right, speed * delta); moving = true; }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(24, 24);
+  return tex;
+}
 
-    resolveCollision(camera.position, 0.55);
+export function createMaskTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
 
-    if (moving && isRunning) {
-      const gain = inHouse ? 55 : 28;
-      noise = Math.min(100, noise + gain * delta);
-      showMessage(inHouse ? 'Passos altos na madeira ecoaram pela casa!' : 'Você correu pela área externa e chamou atenção.');
-    } else {
-      noise = Math.max(0, noise - 22 * delta);
-    }
+  ctx.fillStyle = '#cfc9bd';
+  ctx.fillRect(0, 0, 256, 256);
 
-    noiseLevelEl.textContent = `${noise > 60 ? 'ALTO!' : noise > 25 ? 'Médio' : 'Baixo'} · ${getZoneName(camera.position)}`;
+  const grad = ctx.createRadialGradient(128, 128, 45, 128, 128, 140);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(25,20,16,0.65)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 256);
 
-    if (flashlightOn) {
-      battery = Math.max(0, battery - 1.1 * delta);
-      if (battery === 0) {
-        flashlightOn = false;
-        flashlight.visible = false;
-        showMessage('A bateria acabou no escuro!');
-      }
-    } else {
-      noise = Math.min(100, noise + 16 * delta);
-    }
-    batteryLevelEl.textContent = `${Math.ceil(battery)}%`;
+  ctx.fillStyle = '#7a1919';
+  ctx.beginPath();
+  ctx.moveTo(128, 36);
+  ctx.lineTo(108, 68);
+  ctx.lineTo(148, 68);
+  ctx.closePath();
+  ctx.fill();
 
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
-    flashlight.position.copy(camera.position);
-    flashlight.target.position.copy(camera.position).add(dir);
+  ctx.fillRect(58, 132, 32, 12);
+  ctx.fillRect(166, 132, 32, 12);
 
-    keys.forEach((key) => {
-      if (!key.visible) return;
-      key.rotation.y += 2.2 * delta;
-      if (camera.position.distanceTo(key.position) < 1.6) {
-        key.visible = false;
-        collectedKeys++;
-        keysCountEl.textContent = `${collectedKeys}/3`;
-        showMessage(`Chave ${collectedKeys}/3 recuperada!`);
-      }
+  ctx.fillStyle = '#070709';
+  ctx.beginPath();
+  ctx.ellipse(92, 106, 20, 14, -0.1, 0, Math.PI * 2);
+  ctx.ellipse(164, 106, 20, 14, 0.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#181715';
+  const holes = [
+    [116, 82], [140, 82],
+    [104, 158], [128, 158], [152, 158],
+    [98, 178], [120, 178], [136, 178], [158, 178],
+    [112, 198], [144, 198]
+  ];
+  holes.forEach(([hx, hy]) => {
+    ctx.beginPath();
+    ctx.arc(hx, hy, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  return new THREE.CanvasTexture(canvas);
+}
+
+export function setupAtmosphere(scene, renderer) {
+  scene.background = new THREE.Color(0x05070a);
+  scene.fog = new THREE.FogExp2(0x05070a, 0.038);
+
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.2;
+
+  const ambientLight = new THREE.AmbientLight(0x1b2434, 0.42);
+  scene.add(ambientLight);
+
+  const moonLight = new THREE.DirectionalLight(0x6b8cff, 0.45);
+  moonLight.position.set(-30, 45, -25);
+  scene.add(moonLight);
+
+  const moonMesh = new THREE.Mesh(
+    new THREE.SphereGeometry(4.5, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0xd0deff, fog: false })
+  );
+  moonMesh.position.set(-55, 65, -55);
+  scene.add(moonMesh);
+
+  const flashlight = new THREE.SpotLight(0xfff1cc, 4.5, 26, Math.PI / 5, 0.45, 1.05);
+  flashlight.castShadow = true;
+  flashlight.shadow.mapSize.width = 1024;
+  flashlight.shadow.mapSize.height = 1024;
+  scene.add(flashlight);
+  scene.add(flashlight.target);
+
+  // Partículas sutis no ar (poeira / vagalumes)
+  const particleCount = 350;
+  const positions = new Float32Array(particleCount * 3);
+  for (let i = 0; i < particleCount; i++) {
+    positions[i * 3] = (Math.random() - 0.5) * 84;
+    positions[i * 3 + 1] = 0.4 + Math.random() * 4.5;
+    positions[i * 3 + 2] = (Math.random() - 0.5) * 84;
+  }
+  const particleGeo = new THREE.BufferGeometry();
+  particleGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const particleMat = new THREE.PointsMaterial({
+    color: 0xaaccff,
+    size: 0.08,
+    transparent: true,
+    opacity: 0.45
+  });
+  const particles = new THREE.Points(particleGeo, particleMat);
+  scene.add(particles);
+
+  return { flashlight, particles };
+}
+
+// --- CHAVE 3D REALISTA (ARGOLA, HASTE, COLARINHO E DENTES) ---
+export function createKeyModel(x, y, z) {
+  const keyGroup = new THREE.Group();
+
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf0c243,
+    emissive: 0x4a3200,
+    metalness: 0.85,
+    roughness: 0.25
+  });
+
+  // Argola superior da chave
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.026, 10, 20), goldMat);
+  bow.position.set(0, 0.22, 0);
+  keyGroup.add(bow);
+
+  // Detalhe interno da argola
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.015, 8, 16), goldMat);
+  innerRing.position.set(0, 0.22, 0);
+  keyGroup.add(innerRing);
+
+  // Haste principal
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 10), goldMat);
+  shaft.position.set(0, -0.02, 0);
+  keyGroup.add(shaft);
+
+  // Colarinho decorativo perto da argola
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 10), goldMat);
+  collar.position.set(0, 0.1, 0);
+  keyGroup.add(collar);
+
+  // Dentes da chave na ponta inferior
+  const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.022), goldMat);
+  tooth1.position.set(0.045, -0.15, 0);
+  keyGroup.add(tooth1);
+
+  const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.03, 0.022), goldMat);
+  tooth2.position.set(0.032, -0.09, 0);
+  keyGroup.add(tooth2);
+
+  // Brilho dourado suave para localizar a chave no escuro
+  const glow = new THREE.PointLight(0xffcf54, 0.9, 3.2);
+  glow.position.set(0, 0, 0);
+  keyGroup.add(glow);
+
+  keyGroup.position.set(x, y, z);
+  return keyGroup;
+}
+
+// --- MÓVEIS E DECORAÇÃO DA CASA ---
+export function populateHouseDetails(scene, addBoxCollider) {
+  const darkWood = new THREE.MeshStandardMaterial({ color: 0x22140c, roughness: 0.75 });
+  const rugMat = new THREE.MeshStandardMaterial({ color: 0x4a1616, roughness: 0.95 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2a18, roughness: 0.6 });
+  const canvasArtMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.9 });
+
+  // Teto da casa e vigas estruturais
+  const ceiling = new THREE.Mesh(
+    new THREE.PlaneGeometry(20, 20),
+    new THREE.MeshStandardMaterial({ color: 0x1a120d, roughness: 0.9 })
+  );
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.y = 3.8;
+  scene.add(ceiling);
+
+  for (let z = -8; z <= 8; z += 4) {
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(20, 0.22, 0.28), darkWood);
+    beam.position.set(0, 3.68, z);
+    scene.add(beam);
+  }
+
+  // Tapete central no corredor/sala
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.5), rugMat);
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(0, 0.025, 2.5);
+  scene.add(rug);
+
+  // Mesas antigas (com colisão para o jogador desviar)
+  function createTable(x, z) {
+    const top = addBoxCollider(x, 0.85, z, 1.8, 0.12, 1.1, darkWood);
+    void top;
+    const legOffsets = [
+      [-0.75, -0.42], [0.75, -0.42],
+      [-0.75, 0.42], [0.75, 0.42]
+    ];
+    legOffsets.forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.12), darkWood);
+      leg.position.set(x + lx, 0.425, z + lz);
+      leg.castShadow = true;
+      scene.add(leg);
     });
-
-    const distToPlayer = Math.hypot(
-      camera.position.x - stalker.group.position.x,
-      camera.position.z - stalker.group.position.z
-    );
-
-    if (noise > 45 || distToPlayer < 16) {
-      lastKnownTarget.set(camera.position.x, 0, camera.position.z);
-    }
-
-    const toTargetX = lastKnownTarget.x - stalker.group.position.x;
-    const toTargetZ = lastKnownTarget.z - stalker.group.position.z;
-    const targetDist = Math.hypot(toTargetX, toTargetZ);
-
-    if (targetDist > 0.4) {
-      const stalkerSpeed = noise > 60 ? 3.5 : 2.35;
-      const stepX = (toTargetX / targetDist) * stalkerSpeed * delta;
-      const stepZ = (toTargetZ / targetDist) * stalkerSpeed * delta;
-
-      stalker.group.position.x += stepX;
-      stalker.group.position.z += stepZ;
-      resolveCollision(stalker.group.position, 0.65);
-
-      const walkCycle = clock.elapsedTime * (stalkerSpeed * 2.4);
-      const swing = Math.sin(walkCycle) * 0.42;
-
-      stalker.leftLeg.rotation.x = swing;
-      stalker.rightLeg.rotation.x = -swing;
-      stalker.leftArm.rotation.x = -swing * 0.6;
-      stalker.rightArm.rotation.x = swing * 0.6;
-
-      stalker.group.position.y = Math.abs(Math.sin(walkCycle)) * 0.07;
-      stalker.group.rotation.z = Math.cos(walkCycle) * 0.035;
-      stalker.group.rotation.y = Math.atan2(toTargetX, toTargetZ);
-    }
-
-    if (distToPlayer < 10 && stalkerCooldown <= 0) {
-      showMessage('Passos pesados se aproximam...');
-      stalkerCooldown = 3.0;
-    }
-    if (stalkerCooldown > 0) stalkerCooldown -= delta;
-
-    if (distToPlayer < 1.25) {
-      isPlaying = false;
-      document.exitPointerLock();
-      alert('Ele alcançou você. Fim de jogo!');
-      location.reload();
-    }
-
-    if (collectedKeys === 3 && camera.position.distanceTo(exitGate.position) < 2.6) {
-      isPlaying = false;
-      document.exitPointerLock();
-      alert('Você atravessou o portão e escapou da propriedade!');
-      location.reload();
-    }
   }
 
-  renderer.render(scene, camera);
+  createTable(-6.5, -6.5);
+  createTable(6.5, 6.5);
+
+  // Quadros nas paredes internas
+  function createPainting(x, y, z, rotY) {
+    const group = new THREE.Group();
+    const border = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.6, 0.08), frameMat);
+    const art = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.38, 0.09), canvasArtMat);
+    group.add(border, art);
+    group.position.set(x, y, z);
+    group.rotation.y = rotY;
+    scene.add(group);
+  }
+
+  createPainting(-9.7, 2.1, -2.5, Math.PI / 2);
+  createPainting(9.7, 2.1, 2.5, -Math.PI / 2);
+  createPainting(0, 2.1, -3.7, 0);
 }
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+// --- DETALHES EXTERNOS (PEDRAS E PORTÃO DE FERRO COM GRADES) ---
+export function populateOutdoorDetails(scene, colliders) {
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x323538, roughness: 0.92 });
+  const ironMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, metalness: 0.7, roughness: 0.45 });
 
-animate();
+  // Pedras espalhadas no quintal e bosque
+  const rockSpots = [
+    [-14, 11, 0.7], [15, 13, 0.9], [-21, -9, 0.8],
+    [24, -19, 1.1], [-29, 17, 1.0], [18, 25, 0.85]
+  ];
+  rockSpots.forEach(([rx, rz, scale]) => {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 * scale, 0), rockMat);
+    rock.position.set(rx, 0.35 * scale, rz);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+
+    colliders.push({
+      minX: rx - 0.55 * scale,
+      maxX: rx + 0.55 * scale,
+      minZ: rz - 0.55 * scale,
+      maxZ: rz + 0.55 * scale
+    });
+  });
+
+  // Portão de ferro detalhado ao norte
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(0, 0, -41.4);
+
+  const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.4, 0.6), rockMat);
+  leftPillar.position.set(-1.9, 1.7, 0);
+  gateGroup.add(leftPillar);
+
+  const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.4, 0.6), rockMat);
+  rightPillar.position.set(1.9, 1.7, 0);
+  gateGroup.add(rightPillar);
+
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 0.14), ironMat);
+  topBar.position.set(0, 2.8, 0);
+  gateGroup.add(topBar);
+
+  const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 0.14), ironMat);
+  bottomBar.position.set(0, 0.35, 0);
+  gateGroup.add(bottomBar);
+
+  for (let bx = -1.5; bx <= 1.5; bx += 0.3) {
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.9, 8), ironMat);
+    bar.position.set(bx, 1.55, 0);
+    gateGroup.add(bar);
+  }
+
+  const gateLight = new THREE.PointLight(0xff5544, 1.8, 10);
+  gateLight.position.set(0, 3.1, 0.6);
+  gateGroup.add(gateLight);
+
+  scene.add(gateGroup);
+  return gateGroup;
+}
+
+export function createStalker() {
+  const stalkerGroup = new THREE.Group();
+
+  const coatMat = new THREE.MeshStandardMaterial({ color: 0x161a18, roughness: 0.9 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: 0x242624, roughness: 0.85 });
+  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.9 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0x4a453f, roughness: 0.8 });
+  const maskMat = new THREE.MeshStandardMaterial({
+    map: createMaskTexture(),
+    roughness: 0.45,
+    metalness: 0.05
+  });
+
+  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.34), pantsMat);
+  leftLeg.position.set(-0.22, 0.52, 0);
+  leftLeg.castShadow = true;
+  stalkerGroup.add(leftLeg);
+
+  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.05, 0.34), pantsMat);
+  rightLeg.position.set(0.22, 0.52, 0);
+  rightLeg.castShadow = true;
+  stalkerGroup.add(rightLeg);
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.92, 1.1, 0.48), coatMat);
+  torso.position.set(0, 1.55, 0);
+  torso.castShadow = true;
+  stalkerGroup.add(torso);
+
+  const innerShirt = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.02, 0.5), shirtMat);
+  innerShirt.position.set(0, 1.54, 0.01);
+  stalkerGroup.add(innerShirt);
+
+  const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.98, 0.3), coatMat);
+  leftArm.position.set(-0.62, 1.52, 0);
+  leftArm.castShadow = true;
+  stalkerGroup.add(leftArm);
+
+  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.98, 0.3), coatMat);
+  rightArm.position.set(0.62, 1.52, 0);
+  rightArm.castShadow = true;
+  stalkerGroup.add(rightArm);
+
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 2.34, 0);
+
+  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.46), skinMat);
+  skull.castShadow = true;
+  headGroup.add(skull);
+
+  const maskPlate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.54, 0.08), maskMat);
+  maskPlate.position.set(0, -0.01, 0.23);
+  headGroup.add(maskPlate);
+
+  headGroup.rotation.z = 0.08;
+  stalkerGroup.add(headGroup);
+
+  stalkerGroup.position.set(22, 0, -22);
+  return { group: stalkerGroup, leftLeg, rightLeg, leftArm, rightArm };
+}
