@@ -1,1 +1,102 @@
 
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Courier New', monospace;
+}
+
+body {
+  overflow: hidden;
+  background: #050505;
+  color: #e0dcd3;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(20,15,15,0.92), #000);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  z-index: 10;
+  text-align: center;
+  padding: 20px;
+}
+
+h1 {
+  letter-spacing: 4px;
+  color: #b83227;
+}
+
+.rules-box {
+  border: 1px solid #443;
+  background: rgba(15, 12, 12, 0.85);
+  padding: 18px 24px;
+  max-width: 460px;
+  text-align: left;
+  line-height: 1.6;
+}
+
+.rules-box ul {
+  margin-top: 8px;
+  padding-left: 18px;
+}
+
+button {
+  padding: 12px 28px;
+  background: #7a1c15;
+  color: #fff;
+  border: 1px solid #b83227;
+  cursor: pointer;
+  font-size: 1rem;
+  letter-spacing: 1px;
+}
+
+button:hover {
+  background: #9e241b;
+}
+
+.hidden {
+  display: none !important;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+#crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.6;
+  font-size: 20px;
+}
+
+#status-bar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  gap: 20px;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 10px 14px;
+  border: 1px solid #333;
+  font-size: 0.9rem;
+}
+
+#message-box {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.75);
+  padding: 8px 16px;
+  border-left: 3px solid #b83227;
+  font-size: 0.95rem;
+}

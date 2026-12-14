@@ -1,1 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Casa das Regras — Terror 3D</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="overlay">
+    <h1>A CASA DAS REGRAS</h1>
+    <div class="rules-box">
+      <p><strong>REGRAS DA CASA:</strong></p>
+      <ul>
+        <li>1. Nunca corra no piso de madeira (Shift aumenta o ruído).</li>
+        <li>2. Não fique no escuro total por muito tempo.</li>
+        <li>3. Encontre as 3 chaves e saia pela porta principal.</li>
+      </ul>
+    </div>
+    <button id="start-btn">Entrar na Casa</button>
+  </div>
 
+  <div id="hud" class="hidden">
+    <div id="crosshair">+</div>
+    <div id="status-bar">
+      <span>Chaves: <strong id="keys-count">0/3</strong></span>
+      <span>Ruído: <strong id="noise-level">Baixo</strong></span>
+      <span>Bateria: <strong id="battery-level">100%</strong></span>
+    </div>
+    <div id="message-box"></div>
+  </div>
+
+  <!-- Three.js via CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
