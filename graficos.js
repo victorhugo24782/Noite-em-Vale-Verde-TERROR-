@@ -174,7 +174,6 @@ export function setupAtmosphere(scene, renderer) {
   scene.add(flashlight);
   scene.add(flashlight.target);
 
-  // Luz de susto próxima ao rosto durante o jumpscare
   const jumpscareLight = new THREE.PointLight(0xffb49a, 0, 6);
   scene.add(jumpscareLight);
 
@@ -241,12 +240,58 @@ export function createKeyModel(x, y, z) {
   return keyGroup;
 }
 
-// --- MAIS CÔMODOS E DECORAÇÃO DA CASA ---
-// Cômodos formados pelas divisórias em game.js:
-// - Sala de Estar (noroeste)
-// - Escritório / Biblioteca (nordeste)
-// - Sala de Jantar (sudeste)
-// - Cozinha / Despensa (sudoeste)
+export function createDoor(scene, colliders, x, z, width = 2.4, horizontal = true) {
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x3b2214, roughness: 0.72 });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0xc8a45d, metalness: 0.75, roughness: 0.3 });
+
+  const pivot = new THREE.Group();
+  pivot.position.set(x, 0, z);
+
+  const leaf = new THREE.Mesh(
+    new THREE.BoxGeometry(horizontal ? width : 0.14, 3.3, horizontal ? 0.14 : width),
+    doorMat
+  );
+  leaf.position.set(horizontal ? width / 2 : 0, 1.65, horizontal ? 0 : width / 2);
+  leaf.castShadow = true;
+  leaf.receiveShadow = true;
+  pivot.add(leaf);
+
+  const handle = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), handleMat);
+  handle.position.set(
+    horizontal ? width - 0.25 : 0.1,
+    1.25,
+    horizontal ? 0.1 : width - 0.25
+  );
+  pivot.add(handle);
+
+  const collider = {
+    active: true,
+    minX: x - (horizontal ? 0.15 : 0.25),
+    maxX: x + (horizontal ? width + 0.15 : 0.25),
+    minZ: z - (horizontal ? 0.25 : 0.15),
+    maxZ: z + (horizontal ? 0.25 : width + 0.15)
+  };
+  colliders.push(collider);
+
+  scene.add(pivot);
+
+  return {
+    pivot,
+    collider,
+    isOpen: false,
+    center: new THREE.Vector3(
+      x + (horizontal ? width / 2 : 0),
+      1.5,
+      z + (horizontal ? 0 : width / 2)
+    ),
+    toggle() {
+      this.isOpen = !this.isOpen;
+      pivot.rotation.y = this.isOpen ? Math.PI / 2 : 0;
+      collider.active = !this.isOpen;
+    }
+  };
+}
+
 export function populateHouseDetails(scene, addBoxCollider) {
   const darkWood = new THREE.MeshStandardMaterial({ color: 0x22140c, roughness: 0.75 });
   const warmWood = new THREE.MeshStandardMaterial({ color: 0x382114, roughness: 0.7 });
@@ -258,7 +303,6 @@ export function populateHouseDetails(scene, addBoxCollider) {
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x56595e, metalness: 0.7, roughness: 0.35 });
   const bookColors = [0x5c1c1c, 0x1e3a2f, 0x24344d, 0x59421c];
 
-  // Teto e vigas
   const ceiling = new THREE.Mesh(
     new THREE.PlaneGeometry(20, 20),
     new THREE.MeshStandardMaterial({ color: 0x1a120d, roughness: 0.9 })
@@ -273,7 +317,6 @@ export function populateHouseDetails(scene, addBoxCollider) {
     scene.add(beam);
   }
 
-  // Tapetes em dois cômodos diferentes
   const rug1 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.8), rugMat);
   rug1.rotation.x = -Math.PI / 2;
   rug1.position.set(-5.2, 0.025, 5.2);
@@ -396,7 +439,6 @@ export function populateHouseDetails(scene, addBoxCollider) {
     scene.add(group);
   }
 
-  // Mesas e cadeiras
   createTable(-6.5, -6.5, 1.8, 1.1);
   createTableLamp(-6.5, 0.91, -6.5);
 
@@ -406,15 +448,14 @@ export function populateHouseDetails(scene, addBoxCollider) {
   createChair(3.8, 5.2, Math.PI / 2);
   createChair(6.6, 5.2, -Math.PI / 2);
 
-  // Estantes de livros no escritório e sala
   createBookshelf(7.5, -9.4, 0);
   createBookshelf(-9.4, 5.2, Math.PI / 2);
 
-  // Relógio e quadros
+  // Relógio e quadros encostados em paredes reais
   createWallClock(0, 2.45, -9.65, 0);
   createPainting(-9.7, 2.1, -2.5, Math.PI / 2);
   createPainting(9.7, 2.1, 2.5, -Math.PI / 2);
-  createPainting(0, 2.1, -3.7, 0);
+  createPainting(5.5, 2.1, -9.72, 0);
 }
 
 export function populateOutdoorDetails(scene, colliders) {
@@ -433,6 +474,7 @@ export function populateOutdoorDetails(scene, colliders) {
     scene.add(rock);
 
     colliders.push({
+      active: true,
       minX: rx - 0.55 * scale,
       maxX: rx + 0.55 * scale,
       minZ: rz - 0.55 * scale,

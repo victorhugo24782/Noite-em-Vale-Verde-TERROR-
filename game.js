@@ -7,7 +7,8 @@ import {
   createKeyModel,
   populateHouseDetails,
   populateOutdoorDetails,
-  createStalker
+  createStalker,
+  createDoor
 } from './graficos.js';
 
 const scene = new THREE.Scene();
@@ -58,7 +59,7 @@ yardPath.position.y = 0.015;
 yardPath.receiveShadow = true;
 scene.add(yardPath);
 
-// --- PAREDES EXTERNAS E DIVISÓRIAS COM PASSAGENS (MAIS CÔMODOS) ---
+// --- PAREDES EXTERNAS E DIVISÓRIAS ---
 const colliders = [];
 const wallTex = createWallTexture();
 const wallMat = new THREE.MeshStandardMaterial({
@@ -75,6 +76,7 @@ function addBoxCollider(x, y, z, w, h, d, mat = wallMat) {
   mesh.receiveShadow = true;
   scene.add(mesh);
   colliders.push({
+    active: true,
     minX: x - w / 2,
     maxX: x + w / 2,
     minZ: z - d / 2,
@@ -86,7 +88,7 @@ function addBoxCollider(x, y, z, w, h, d, mat = wallMat) {
 const H = 3.8;
 const T = 0.5;
 
-// Paredes externas da casa (com saídas para varanda e quintal)
+// Paredes externas da casa
 addBoxCollider(-5.5, H / 2, -10, 9, H, T);
 addBoxCollider(6.5, H / 2, -10, 7, H, T);
 addBoxCollider(-6.5, H / 2, 10, 7, H, T);
@@ -96,20 +98,27 @@ addBoxCollider(-10, H / 2, 6.5, T, H, 7);
 addBoxCollider(10, H / 2, -6.5, T, H, 7);
 addBoxCollider(10, H / 2, 5.5, T, H, 9);
 
-// Parede horizontal central (separa ala norte e ala sul com duas passagens)
+// Parede horizontal central (com 2 passagens)
 addBoxCollider(-6.5, H / 2, 0, 5, H, T);
 addBoxCollider(0, H / 2, 0, 3.2, H, T);
 addBoxCollider(6.5, H / 2, 0, 5, H, T);
 
-// Parede vertical esquerda (cria Sala de Estar e Cozinha/Despensa)
+// Paredes verticais internas
 addBoxCollider(-3.2, H / 2, -6.8, T, H, 4.4);
 addBoxCollider(-3.2, H / 2, 6.8, T, H, 4.4);
-
-// Parede vertical direita (cria Escritório e Sala de Jantar)
 addBoxCollider(3.2, H / 2, -6.8, T, H, 4.4);
 addBoxCollider(3.2, H / 2, 6.8, T, H, 4.4);
 
-// Móveis, teto, vigas e decoração
+// Portas instaladas nas passagens para fechar os buracos
+const doors = [
+  createDoor(scene, colliders, -1.0, -10, 3.0, true),
+  createDoor(scene, colliders, -3.0, 10, 3.0, true),
+  createDoor(scene, colliders, -10, -1.0, 3.0, false),
+  createDoor(scene, colliders, 10, -3.0, 3.0, false),
+  createDoor(scene, colliders, -4.0, 0, 2.4, true),
+  createDoor(scene, colliders, 1.6, 0, 2.4, true)
+];
+
 populateHouseDetails(scene, addBoxCollider);
 
 // --- PONTOS DE REFERÊNCIA VISUAIS ---
@@ -168,6 +177,7 @@ function createTree(x, z, scale = 1) {
   scene.add(crown);
 
   colliders.push({
+    active: true,
     minX: x - 0.5 * scale,
     maxX: x + 0.5 * scale,
     minZ: z - 0.5 * scale,
@@ -201,7 +211,7 @@ keySpots.forEach(([x, y, z]) => {
 const stalker = createStalker();
 scene.add(stalker.group);
 
-// --- ESTADO, CONTROLES E JUMPSCARE ---
+// --- ESTADO E CONTROLES ---
 let isPlaying = false;
 let isJumpscareActive = false;
 let jumpscareTimer = 0;
@@ -245,6 +255,7 @@ function getZoneName(pos) {
 
 function resolveCollision(pos, radius = 0.55) {
   for (const box of colliders) {
+    if (box.active === false) continue;
     const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
     const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
     const dx = pos.x - closestX;
@@ -293,7 +304,7 @@ startBtn.addEventListener('click', () => {
   hud.classList.remove('hidden');
   isPlaying = true;
   document.body.requestPointerLock();
-  showMessage('Explore os cômodos da casa e a área externa. Ache as 3 chaves e vá ao portão norte.');
+  showMessage('WASD andar · Shift correr · F lanterna · E abrir/fechar portas.');
 });
 
 document.addEventListener('mousemove', (e) => {
@@ -307,6 +318,13 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && battery > 0) {
     flashlightOn = !flashlightOn;
     flashlight.visible = flashlightOn;
+  }
+  if (e.code === 'KeyE' && isPlaying) {
+    const nearDoor = doors.find((d) => camera.position.distanceTo(d.center) < 2.6);
+    if (nearDoor) {
+      nearDoor.toggle();
+      showMessage(nearDoor.isOpen ? 'Porta aberta.' : 'Porta fechada.');
+    }
   }
 });
 
@@ -328,145 +346,4 @@ function animate() {
     const shakeY = (Math.random() - 0.5) * 0.18;
     camera.position.x += shakeX;
     camera.position.y = 1.7 + shakeY;
-    camera.lookAt(
-      stalker.group.position.x,
-      1.85,
-      stalker.group.position.z
-    );
-    flashlight.position.copy(camera.position);
-    flashlight.target.position.set(
-      stalker.group.position.x,
-      1.85,
-      stalker.group.position.z
-    );
-    jumpscareLight.intensity = 5 + Math.random() * 6;
-
-    if (jumpscareTimer <= 0) {
-      isJumpscareActive = false;
-      jumpscareLight.intensity = 0;
-      if (document.pointerLockElement) document.exitPointerLock();
-      alert('Ele alcançou você. Fim de jogo!');
-      location.reload();
-    }
-  } else if (isPlaying) {
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch;
-
-    const inHouse = isInsideHouse(camera.position);
-    const isRunning = moveKeys['ShiftLeft'] || moveKeys['ShiftRight'];
-    const speed = isRunning ? 6.4 : 3.2;
-
-    const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-
-    let moving = false;
-    if (moveKeys['KeyW']) { camera.position.addScaledVector(forward, speed * delta); moving = true; }
-    if (moveKeys['KeyS']) { camera.position.addScaledVector(forward, -speed * delta); moving = true; }
-    if (moveKeys['KeyA']) { camera.position.addScaledVector(right, -speed * delta); moving = true; }
-    if (moveKeys['KeyD']) { camera.position.addScaledVector(right, speed * delta); moving = true; }
-
-    resolveCollision(camera.position, 0.55);
-
-    if (moving && isRunning) {
-      const gain = inHouse ? 55 : 28;
-      noise = Math.min(100, noise + gain * delta);
-      showMessage(inHouse ? 'Passos altos na madeira ecoaram pelos cômodos!' : 'Você correu pela área externa e chamou atenção.');
-    } else {
-      noise = Math.max(0, noise - 22 * delta);
-    }
-
-    noiseLevelEl.textContent = `${noise > 60 ? 'ALTO!' : noise > 25 ? 'Médio' : 'Baixo'} · ${getZoneName(camera.position)}`;
-
-    if (flashlightOn) {
-      battery = Math.max(0, battery - 1.1 * delta);
-      if (battery === 0) {
-        flashlightOn = false;
-        flashlight.visible = false;
-        showMessage('A bateria acabou no escuro!');
-      }
-    } else {
-      noise = Math.min(100, noise + 16 * delta);
-    }
-    batteryLevelEl.textContent = `${Math.ceil(battery)}%`;
-
-    const dir = new THREE.Vector3();
-    camera.getWorldDirection(dir);
-    flashlight.position.copy(camera.position);
-    flashlight.target.position.copy(camera.position).add(dir);
-
-    keys.forEach((key, idx) => {
-      if (!key.visible) return;
-      key.rotation.y += 2.0 * delta;
-      key.position.y = keySpots[idx][1] + Math.sin(clock.elapsedTime * 3 + idx) * 0.06;
-      if (camera.position.distanceTo(key.position) < 1.65) {
-        key.visible = false;
-        collectedKeys++;
-        keysCountEl.textContent = `${collectedKeys}/3`;
-        showMessage(`Chave ${collectedKeys}/3 recuperada!`);
-      }
-    });
-
-    const distToPlayer = Math.hypot(
-      camera.position.x - stalker.group.position.x,
-      camera.position.z - stalker.group.position.z
-    );
-
-    if (noise > 45 || distToPlayer < 16) {
-      lastKnownTarget.set(camera.position.x, 0, camera.position.z);
-    }
-
-    const toTargetX = lastKnownTarget.x - stalker.group.position.x;
-    const toTargetZ = lastKnownTarget.z - stalker.group.position.z;
-    const targetDist = Math.hypot(toTargetX, toTargetZ);
-
-    if (targetDist > 0.4) {
-      const stalkerSpeed = noise > 60 ? 3.5 : 2.35;
-      const stepX = (toTargetX / targetDist) * stalkerSpeed * delta;
-      const stepZ = (toTargetZ / targetDist) * stalkerSpeed * delta;
-
-      stalker.group.position.x += stepX;
-      stalker.group.position.z += stepZ;
-      resolveCollision(stalker.group.position, 0.65);
-
-      const walkCycle = clock.elapsedTime * (stalkerSpeed * 2.4);
-      const swing = Math.sin(walkCycle) * 0.42;
-
-      stalker.leftLeg.rotation.x = swing;
-      stalker.rightLeg.rotation.x = -swing;
-      stalker.leftArm.rotation.x = -swing * 0.6;
-      stalker.rightArm.rotation.x = swing * 0.6;
-
-      stalker.group.position.y = Math.abs(Math.sin(walkCycle)) * 0.07;
-      stalker.group.rotation.z = Math.cos(walkCycle) * 0.035;
-      stalker.group.rotation.y = Math.atan2(toTargetX, toTargetZ);
-    }
-
-    if (distToPlayer < 10 && stalkerCooldown <= 0) {
-      showMessage('Passos pesados se aproximam...');
-      stalkerCooldown = 3.0;
-    }
-    if (stalkerCooldown > 0) stalkerCooldown -= delta;
-
-    if (distToPlayer < 1.35) {
-      triggerJumpscare();
-    }
-
-    if (collectedKeys === 3 && camera.position.distanceTo(exitGate.position) < 2.8) {
-      isPlaying = false;
-      if (document.pointerLockElement) document.exitPointerLock();
-      alert('Você destrancou o portão de ferro e escapou da propriedade!');
-      location.reload();
-    }
-  }
-
-  renderer.render(scene, camera);
-}
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-
-animate();
+    camera.lookAt(stalker.group.position.x, 1.85, stalker.group.position.z);
