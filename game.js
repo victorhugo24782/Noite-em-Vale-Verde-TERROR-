@@ -18,9 +18,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
-const { flashlight, particles } = setupAtmosphere(scene, renderer);
+const { flashlight, jumpscareLight, particles } = setupAtmosphere(scene, renderer);
 
-// --- ZONAS DO MAPA CONECTADO ---
+// --- CHÃO E ZONAS DO MAPA ---
 const groundTex = createGroundTexture();
 const groundMat = new THREE.MeshStandardMaterial({
   map: groundTex,
@@ -58,7 +58,7 @@ yardPath.position.y = 0.015;
 yardPath.receiveShadow = true;
 scene.add(yardPath);
 
-// --- PAREDES E ABERTURAS ---
+// --- PAREDES EXTERNAS E DIVISÓRIAS COM PASSAGENS (MAIS CÔMODOS) ---
 const colliders = [];
 const wallTex = createWallTexture();
 const wallMat = new THREE.MeshStandardMaterial({
@@ -86,6 +86,7 @@ function addBoxCollider(x, y, z, w, h, d, mat = wallMat) {
 const H = 3.8;
 const T = 0.5;
 
+// Paredes externas da casa (com saídas para varanda e quintal)
 addBoxCollider(-5.5, H / 2, -10, 9, H, T);
 addBoxCollider(6.5, H / 2, -10, 7, H, T);
 addBoxCollider(-6.5, H / 2, 10, 7, H, T);
@@ -95,11 +96,20 @@ addBoxCollider(-10, H / 2, 6.5, T, H, 7);
 addBoxCollider(10, H / 2, -6.5, T, H, 7);
 addBoxCollider(10, H / 2, 5.5, T, H, 9);
 
-addBoxCollider(-3, H / 2, -2, T, H, 8);
-addBoxCollider(3, H / 2, 2, T, H, 8);
-addBoxCollider(0, H / 2, -4, 6, H, T);
+// Parede horizontal central (separa ala norte e ala sul com duas passagens)
+addBoxCollider(-6.5, H / 2, 0, 5, H, T);
+addBoxCollider(0, H / 2, 0, 3.2, H, T);
+addBoxCollider(6.5, H / 2, 0, 5, H, T);
 
-// Móveis, teto, vigas e quadros dentro da casa
+// Parede vertical esquerda (cria Sala de Estar e Cozinha/Despensa)
+addBoxCollider(-3.2, H / 2, -6.8, T, H, 4.4);
+addBoxCollider(-3.2, H / 2, 6.8, T, H, 4.4);
+
+// Parede vertical direita (cria Escritório e Sala de Jantar)
+addBoxCollider(3.2, H / 2, -6.8, T, H, 4.4);
+addBoxCollider(3.2, H / 2, 6.8, T, H, 4.4);
+
+// Móveis, teto, vigas e decoração
 populateHouseDetails(scene, addBoxCollider);
 
 // --- PONTOS DE REFERÊNCIA VISUAIS ---
@@ -172,15 +182,14 @@ const treeCoords = [
 ];
 treeCoords.forEach(([x, z, s]) => createTree(x, z, s));
 
-// Pedras e portão de ferro detalhado
 const exitGate = populateOutdoorDetails(scene, colliders);
 
-// --- CHAVES 3D REAIS ---
+// --- CHAVES 3D ---
 const keys = [];
 const keySpots = [
-  [-6.5, 1.15, -6.5], // Sobre a mesa da sala noroeste
-  [6.5, 1.15, 6.5],   // Sobre a mesa da sala sudeste
-  [-24, 1.05, 22]     // No bosque sudoeste
+  [-6.5, 1.15, -6.5],
+  [5.2, 1.15, 5.2],
+  [-24, 1.05, 22]
 ];
 
 keySpots.forEach(([x, y, z]) => {
@@ -192,8 +201,10 @@ keySpots.forEach(([x, y, z]) => {
 const stalker = createStalker();
 scene.add(stalker.group);
 
-// --- ESTADO E CONTROLES ---
+// --- ESTADO, CONTROLES E JUMPSCARE ---
 let isPlaying = false;
+let isJumpscareActive = false;
+let jumpscareTimer = 0;
 let collectedKeys = 0;
 let battery = 100;
 let flashlightOn = true;
@@ -221,7 +232,13 @@ function isInsideHouse(pos) {
 }
 
 function getZoneName(pos) {
-  if (isInsideHouse(pos)) return 'Casa: Salas e Corredores';
+  if (isInsideHouse(pos)) {
+    if (pos.x < -3.2 && pos.z < 0) return 'Sala de Estar';
+    if (pos.x > 3.2 && pos.z < 0) return 'Escritório';
+    if (pos.x > 3.2 && pos.z >= 0) return 'Sala de Jantar';
+    if (pos.x < -3.2 && pos.z >= 0) return 'Cozinha';
+    return 'Corredor Central';
+  }
   if (Math.abs(pos.x) < 26 && Math.abs(pos.z) < 26) return 'Varanda e Quintal';
   return 'Bosque e Cerca';
 }
@@ -245,12 +262,38 @@ function resolveCollision(pos, radius = 0.55) {
   pos.z = Math.max(-B + 1, Math.min(B - 1, pos.z));
 }
 
+function triggerJumpscare() {
+  if (isJumpscareActive) return;
+  isPlaying = false;
+  isJumpscareActive = true;
+  jumpscareTimer = 0.95;
+
+  const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+  stalker.group.position.set(
+    camera.position.x + forward.x * 1.15,
+    0,
+    camera.position.z + forward.z * 1.15
+  );
+  stalker.group.rotation.y = Math.atan2(-forward.x, -forward.z);
+  stalker.headGroup.rotation.x = -0.15;
+
+  jumpscareLight.position.set(
+    camera.position.x + forward.x * 0.75,
+    camera.position.y + 0.15,
+    camera.position.z + forward.z * 0.75
+  );
+  jumpscareLight.intensity = 9.0;
+  flashlight.visible = true;
+  flashlight.intensity = 7.0;
+  showMessage('ELE ESTÁ BEM NA SUA FRENTE!');
+}
+
 startBtn.addEventListener('click', () => {
   overlay.classList.add('hidden');
   hud.classList.remove('hidden');
   isPlaying = true;
   document.body.requestPointerLock();
-  showMessage('Explore a casa, a varanda, o quintal e o bosque. Ache as 3 chaves e vá ao portão norte.');
+  showMessage('Explore os cômodos da casa e a área externa. Ache as 3 chaves e vá ao portão norte.');
 });
 
 document.addEventListener('mousemove', (e) => {
@@ -279,7 +322,33 @@ function animate() {
 
   particles.rotation.y += 0.02 * delta;
 
-  if (isPlaying) {
+  if (isJumpscareActive) {
+    jumpscareTimer -= delta;
+    const shakeX = (Math.random() - 0.5) * 0.18;
+    const shakeY = (Math.random() - 0.5) * 0.18;
+    camera.position.x += shakeX;
+    camera.position.y = 1.7 + shakeY;
+    camera.lookAt(
+      stalker.group.position.x,
+      1.85,
+      stalker.group.position.z
+    );
+    flashlight.position.copy(camera.position);
+    flashlight.target.position.set(
+      stalker.group.position.x,
+      1.85,
+      stalker.group.position.z
+    );
+    jumpscareLight.intensity = 5 + Math.random() * 6;
+
+    if (jumpscareTimer <= 0) {
+      isJumpscareActive = false;
+      jumpscareLight.intensity = 0;
+      if (document.pointerLockElement) document.exitPointerLock();
+      alert('Ele alcançou você. Fim de jogo!');
+      location.reload();
+    }
+  } else if (isPlaying) {
     camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
@@ -302,7 +371,7 @@ function animate() {
     if (moving && isRunning) {
       const gain = inHouse ? 55 : 28;
       noise = Math.min(100, noise + gain * delta);
-      showMessage(inHouse ? 'Passos altos na madeira ecoaram pela casa!' : 'Você correu pela área externa e chamou atenção.');
+      showMessage(inHouse ? 'Passos altos na madeira ecoaram pelos cômodos!' : 'Você correu pela área externa e chamou atenção.');
     } else {
       noise = Math.max(0, noise - 22 * delta);
     }
@@ -326,7 +395,6 @@ function animate() {
     flashlight.position.copy(camera.position);
     flashlight.target.position.copy(camera.position).add(dir);
 
-    // Flutuação e rotação suave das chaves 3D
     keys.forEach((key, idx) => {
       if (!key.visible) return;
       key.rotation.y += 2.0 * delta;
@@ -380,16 +448,13 @@ function animate() {
     }
     if (stalkerCooldown > 0) stalkerCooldown -= delta;
 
-    if (distToPlayer < 1.25) {
-      isPlaying = false;
-      document.exitPointerLock();
-      alert('Ele alcançou você. Fim de jogo!');
-      location.reload();
+    if (distToPlayer < 1.35) {
+      triggerJumpscare();
     }
 
     if (collectedKeys === 3 && camera.position.distanceTo(exitGate.position) < 2.8) {
       isPlaying = false;
-      document.exitPointerLock();
+      if (document.pointerLockElement) document.exitPointerLock();
       alert('Você destrancou o portão de ferro e escapou da propriedade!');
       location.reload();
     }

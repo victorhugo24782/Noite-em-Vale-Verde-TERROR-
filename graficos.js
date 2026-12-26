@@ -47,13 +47,11 @@ export function createWallTexture() {
   ctx.fillStyle = '#292320';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Listras verticais sutis de papel de parede antigo
   for (let x = 0; x < 512; x += 32) {
     ctx.fillStyle = 'rgba(18, 14, 12, 0.22)';
     ctx.fillRect(x, 0, 10, 512);
   }
 
-  // Manchas de umidade e desgaste
   for (let i = 0; i < 450; i++) {
     const x = Math.random() * 512;
     const y = Math.random() * 512;
@@ -176,7 +174,10 @@ export function setupAtmosphere(scene, renderer) {
   scene.add(flashlight);
   scene.add(flashlight.target);
 
-  // Partículas sutis no ar (poeira / vagalumes)
+  // Luz de susto próxima ao rosto durante o jumpscare
+  const jumpscareLight = new THREE.PointLight(0xffb49a, 0, 6);
+  scene.add(jumpscareLight);
+
   const particleCount = 350;
   const positions = new Float32Array(particleCount * 3);
   for (let i = 0; i < particleCount; i++) {
@@ -195,10 +196,9 @@ export function setupAtmosphere(scene, renderer) {
   const particles = new THREE.Points(particleGeo, particleMat);
   scene.add(particles);
 
-  return { flashlight, particles };
+  return { flashlight, jumpscareLight, particles };
 }
 
-// --- CHAVE 3D REALISTA (ARGOLA, HASTE, COLARINHO E DENTES) ---
 export function createKeyModel(x, y, z) {
   const keyGroup = new THREE.Group();
 
@@ -209,27 +209,22 @@ export function createKeyModel(x, y, z) {
     roughness: 0.25
   });
 
-  // Argola superior da chave
   const bow = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.026, 10, 20), goldMat);
   bow.position.set(0, 0.22, 0);
   keyGroup.add(bow);
 
-  // Detalhe interno da argola
   const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.015, 8, 16), goldMat);
   innerRing.position.set(0, 0.22, 0);
   keyGroup.add(innerRing);
 
-  // Haste principal
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 10), goldMat);
   shaft.position.set(0, -0.02, 0);
   keyGroup.add(shaft);
 
-  // Colarinho decorativo perto da argola
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.03, 10), goldMat);
   collar.position.set(0, 0.1, 0);
   keyGroup.add(collar);
 
-  // Dentes da chave na ponta inferior
   const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.035, 0.022), goldMat);
   tooth1.position.set(0.045, -0.15, 0);
   keyGroup.add(tooth1);
@@ -238,7 +233,6 @@ export function createKeyModel(x, y, z) {
   tooth2.position.set(0.032, -0.09, 0);
   keyGroup.add(tooth2);
 
-  // Brilho dourado suave para localizar a chave no escuro
   const glow = new THREE.PointLight(0xffcf54, 0.9, 3.2);
   glow.position.set(0, 0, 0);
   keyGroup.add(glow);
@@ -247,14 +241,24 @@ export function createKeyModel(x, y, z) {
   return keyGroup;
 }
 
-// --- MÓVEIS E DECORAÇÃO DA CASA ---
+// --- MAIS CÔMODOS E DECORAÇÃO DA CASA ---
+// Cômodos formados pelas divisórias em game.js:
+// - Sala de Estar (noroeste)
+// - Escritório / Biblioteca (nordeste)
+// - Sala de Jantar (sudeste)
+// - Cozinha / Despensa (sudoeste)
 export function populateHouseDetails(scene, addBoxCollider) {
   const darkWood = new THREE.MeshStandardMaterial({ color: 0x22140c, roughness: 0.75 });
+  const warmWood = new THREE.MeshStandardMaterial({ color: 0x382114, roughness: 0.7 });
   const rugMat = new THREE.MeshStandardMaterial({ color: 0x4a1616, roughness: 0.95 });
+  const secondRugMat = new THREE.MeshStandardMaterial({ color: 0x1b2836, roughness: 0.95 });
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x3b2a18, roughness: 0.6 });
   const canvasArtMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.9 });
+  const lampShadeMat = new THREE.MeshStandardMaterial({ color: 0xc9a86a, emissive: 0x3d290c, roughness: 0.5 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x56595e, metalness: 0.7, roughness: 0.35 });
+  const bookColors = [0x5c1c1c, 0x1e3a2f, 0x24344d, 0x59421c];
 
-  // Teto da casa e vigas estruturais
+  // Teto e vigas
   const ceiling = new THREE.Mesh(
     new THREE.PlaneGeometry(20, 20),
     new THREE.MeshStandardMaterial({ color: 0x1a120d, roughness: 0.9 })
@@ -269,19 +273,22 @@ export function populateHouseDetails(scene, addBoxCollider) {
     scene.add(beam);
   }
 
-  // Tapete central no corredor/sala
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.5), rugMat);
-  rug.rotation.x = -Math.PI / 2;
-  rug.position.set(0, 0.025, 2.5);
-  scene.add(rug);
+  // Tapetes em dois cômodos diferentes
+  const rug1 = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 3.8), rugMat);
+  rug1.rotation.x = -Math.PI / 2;
+  rug1.position.set(-5.2, 0.025, 5.2);
+  scene.add(rug1);
 
-  // Mesas antigas (com colisão para o jogador desviar)
-  function createTable(x, z) {
-    const top = addBoxCollider(x, 0.85, z, 1.8, 0.12, 1.1, darkWood);
-    void top;
+  const rug2 = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), secondRugMat);
+  rug2.rotation.x = -Math.PI / 2;
+  rug2.position.set(5.2, 0.025, 5.2);
+  scene.add(rug2);
+
+  function createTable(x, z, w = 1.8, d = 1.1) {
+    addBoxCollider(x, 0.85, z, w, 0.12, d, darkWood);
     const legOffsets = [
-      [-0.75, -0.42], [0.75, -0.42],
-      [-0.75, 0.42], [0.75, 0.42]
+      [-w * 0.42, -d * 0.4], [w * 0.42, -d * 0.4],
+      [-w * 0.42, d * 0.4], [w * 0.42, d * 0.4]
     ];
     legOffsets.forEach(([lx, lz]) => {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.12), darkWood);
@@ -291,10 +298,94 @@ export function populateHouseDetails(scene, addBoxCollider) {
     });
   }
 
-  createTable(-6.5, -6.5);
-  createTable(6.5, 6.5);
+  function createChair(x, z, rotY = 0) {
+    const chairGroup = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.55), warmWood);
+    seat.position.y = 0.48;
+    chairGroup.add(seat);
 
-  // Quadros nas paredes internas
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.65, 0.08), warmWood);
+    back.position.set(0, 0.82, -0.24);
+    chairGroup.add(back);
+
+    const legs = [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]];
+    legs.forEach(([lx, lz]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.48, 0.07), darkWood);
+      leg.position.set(lx, 0.24, lz);
+      chairGroup.add(leg);
+    });
+
+    chairGroup.position.set(x, 0, z);
+    chairGroup.rotation.y = rotY;
+    scene.add(chairGroup);
+  }
+
+  function createBookshelf(x, z, rotY = 0) {
+    const shelfGroup = new THREE.Group();
+    addBoxCollider(x, 1.05, z, 1.6, 2.1, 0.48, darkWood);
+
+    for (let sy = 0.35; sy <= 1.85; sy += 0.5) {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.05, 0.44), warmWood);
+      plank.position.set(0, sy, 0.02);
+      shelfGroup.add(plank);
+
+      for (let bx = -0.55; bx <= 0.55; bx += 0.16) {
+        const bColor = bookColors[Math.abs(Math.round((bx + sy) * 10)) % bookColors.length];
+        const book = new THREE.Mesh(
+          new THREE.BoxGeometry(0.11, 0.28, 0.26),
+          new THREE.MeshStandardMaterial({ color: bColor, roughness: 0.8 })
+        );
+        book.position.set(bx, sy + 0.16, 0.03);
+        shelfGroup.add(book);
+      }
+    }
+
+    shelfGroup.position.set(x, 0, z);
+    shelfGroup.rotation.y = rotY;
+    scene.add(shelfGroup);
+  }
+
+  function createTableLamp(x, y, z) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.06, 10), metalMat);
+    base.position.set(x, y + 0.03, z);
+    scene.add(base);
+
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 8), metalMat);
+    stem.position.set(x, y + 0.2, z);
+    scene.add(stem);
+
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.26, 12, 1, true), lampShadeMat);
+    shade.position.set(x, y + 0.38, z);
+    scene.add(shade);
+
+    const warmGlow = new THREE.PointLight(0xffb866, 0.85, 7);
+    warmGlow.position.set(x, y + 0.45, z);
+    scene.add(warmGlow);
+  }
+
+  function createWallClock(x, y, z, rotY = 0) {
+    const clockGroup = new THREE.Group();
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 16), frameMat);
+    rim.rotation.x = Math.PI / 2;
+    clockGroup.add(rim);
+
+    const face = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.29, 0.29, 0.09, 16),
+      new THREE.MeshStandardMaterial({ color: 0xd8d2c5, roughness: 0.6 })
+    );
+    face.rotation.x = Math.PI / 2;
+    clockGroup.add(face);
+
+    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.2, 0.02), darkWood);
+    hand.position.set(0.05, 0.05, 0.05);
+    hand.rotation.z = -0.6;
+    clockGroup.add(hand);
+
+    clockGroup.position.set(x, y, z);
+    clockGroup.rotation.y = rotY;
+    scene.add(clockGroup);
+  }
+
   function createPainting(x, y, z, rotY) {
     const group = new THREE.Group();
     const border = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.6, 0.08), frameMat);
@@ -305,17 +396,31 @@ export function populateHouseDetails(scene, addBoxCollider) {
     scene.add(group);
   }
 
+  // Mesas e cadeiras
+  createTable(-6.5, -6.5, 1.8, 1.1);
+  createTableLamp(-6.5, 0.91, -6.5);
+
+  createTable(5.2, 5.2, 2.2, 1.3);
+  createChair(5.2, 4.2, 0);
+  createChair(5.2, 6.2, Math.PI);
+  createChair(3.8, 5.2, Math.PI / 2);
+  createChair(6.6, 5.2, -Math.PI / 2);
+
+  // Estantes de livros no escritório e sala
+  createBookshelf(7.5, -9.4, 0);
+  createBookshelf(-9.4, 5.2, Math.PI / 2);
+
+  // Relógio e quadros
+  createWallClock(0, 2.45, -9.65, 0);
   createPainting(-9.7, 2.1, -2.5, Math.PI / 2);
   createPainting(9.7, 2.1, 2.5, -Math.PI / 2);
   createPainting(0, 2.1, -3.7, 0);
 }
 
-// --- DETALHES EXTERNOS (PEDRAS E PORTÃO DE FERRO COM GRADES) ---
 export function populateOutdoorDetails(scene, colliders) {
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x323538, roughness: 0.92 });
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x1b1d21, metalness: 0.7, roughness: 0.45 });
 
-  // Pedras espalhadas no quintal e bosque
   const rockSpots = [
     [-14, 11, 0.7], [15, 13, 0.9], [-21, -9, 0.8],
     [24, -19, 1.1], [-29, 17, 1.0], [18, 25, 0.85]
@@ -335,7 +440,6 @@ export function populateOutdoorDetails(scene, colliders) {
     });
   });
 
-  // Portão de ferro detalhado ao norte
   const gateGroup = new THREE.Group();
   gateGroup.position.set(0, 0, -41.4);
 
@@ -426,5 +530,5 @@ export function createStalker() {
   stalkerGroup.add(headGroup);
 
   stalkerGroup.position.set(22, 0, -22);
-  return { group: stalkerGroup, leftLeg, rightLeg, leftArm, rightArm };
+  return { group: stalkerGroup, leftLeg, rightLeg, leftArm, rightArm, headGroup };
 }
